@@ -1,8 +1,7 @@
 #![no_std]
 #![no_main]
 
-use core::arch::asm;
-use cortex_m_rt::pre_init;
+use core::arch::global_asm;
 
 use adxl345_async::{Adxl345Async, Address, I2cBus};
 use defmt::*;
@@ -35,36 +34,41 @@ static TESTE2: i32 = 70;
 const ADDRESS: u8 = 0x53;
 const WHOAMI: u8 = 0;
 
-#[pre_init]
-unsafe fn before_main() {
-    unsafe {
-        asm!{
-            "ldr r0, =__sccmdata
-            ldr r1, =__eccmdata
-            ldr r2, =__siccmdata
-            0:
-            cmp r1, r0
-            beq 1f
-            ldm r2!, {{r3}}
-            stm r0!, {{r3}}
-            b 0b
-            1:"
-        }
+// Define a rotina __pre_init executada imediatamente após o Reset, 
+// antes de o runtime do Rust inicializar a memória principal.
+global_asm!(
+    r#"
+    .global __pre_init
+    .type __pre_init, %function
+    __pre_init:
+        // 1. Cópia da seção CCM Data
+        ldr r0, =__sccmdata
+        ldr r1, =__eccmdata
+        ldr r2, =__siccmdata
+    0:
+        cmp r1, r0
+        beq 1f
+        ldm r2!, {{r3}}
+        stm r0!, {{r3}}
+        b 0b
+    1:
 
-        asm!{
-            "ldr r0, =__sdata2
-            ldr r1, =__edata2
-            ldr r2, =__sidata2
-            2:
-            cmp r1, r0
-            beq 3f
-            ldm r2!, {{r3}}
-            stm r0!, {{r3}}
-            b 2b
-            3:"
-        }
-    }
-}
+        // 2. Cópia da seção Data2
+        ldr r0, =__sdata2
+        ldr r1, =__edata2
+        ldr r2, =__sidata2
+    2:
+        cmp r1, r0
+        beq 3f
+        ldm r2!, {{r3}}
+        stm r0!, {{r3}}
+        b 2b
+    3:
+
+        // Retorna para o endereço do reset handler do cortex-m-rt
+        bx lr
+    "#
+);
 
 static INT_EXECUTOR: InterruptExecutor = InterruptExecutor::new();
 
