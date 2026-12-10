@@ -72,7 +72,7 @@ global_asm!(
 
 static INT_EXECUTOR: InterruptExecutor = InterruptExecutor::new();
 
-// 2. Na exceção PendSV, nós chamamos o 'run' do executor.
+// 2. Na interrupção EXTI0, o 'run' do executor é chamado.
 // Como ele roda dentro da interrupção, ele herda a prioridade dela automaticamente!
 #[interrupt]
 unsafe fn EXTI0() {
