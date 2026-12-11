@@ -236,15 +236,22 @@ async fn main(spawner: Spawner) {
 
     let bus = I2cBus::new(i2c, Some(Address::SECONDARY));
     let mut accel = Adxl345Async::new(bus);
-    let _ = accel.setup().await;
-    match accel.get_accel_raw().await {
-        Ok((x, y, z)) => {
-            info!("ADXL345 Accel Raw: x={}, y={}, z={}", x, y, z);
-        },
-        Err(e) => error!("Error reading accel: {:?}", e),
-    }
+    match accel.setup().await {
+        Ok(()) => {
+            match accel.get_accel_raw().await {
+                Ok((x, y, z)) => {
+                    info!("ADXL345 Accel Raw: x={}, y={}, z={}", x, y, z);
+                },
+                Err(e) => error!("Error reading accel: {:?}", e),
+            }
 
-    int_spawner.spawn(unwrap!(tasks::accel::accel_task(accel)));
+            // INT1 do ADXL345 ligado ao PC10 (EXTI10, tratada por EXTI15_10 em Irqs)
+            let int1 = ExtiInput::new(p.PC10, p.EXTI10, Pull::Down, Irqs);
+            let accel = accel.with_interrupt(int1);
+            int_spawner.spawn(unwrap!(tasks::accel::accel_task(accel)));
+        }
+        Err(e) => error!("ADXL345 setup failed: {:?}", e),
+    }
 
     //  Configurar o SPI (Ajuste os pinos para o G474)
     let mut spi_config = SpiConfig::default();
@@ -321,3 +328,4 @@ unsafe fn TIM3(){
     info!("interrupt happens: tim20");
 }
      */
+    
